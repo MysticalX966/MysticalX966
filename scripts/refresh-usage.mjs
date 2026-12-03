@@ -1,33 +1,29 @@
-// Run from any directory with Node.js and tokscale v4 on PATH.
+// Reads the public tokscale profile, which also holds imported history from other machines.
 // Pass --render to rebuild the image from the reviewed usage.json.
-import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 const path = name => new URL('../' + name, import.meta.url);
 const read = name => readFileSync(path(name));
-const colors = {claude:'#d08a5a', codex:'#3d7bfa', cursor:'#9ea8f5', ollama:'#f4f4fa', grok:'#8f94a8', antigravity:'#5fc79a', opencode:'#f0c35a', kiro:'#7851db', pi:'#4ec9c2', muse:'#e46fa8', dsh:'#66cacc'};
-const names = {claude:'Claude', codex:'Codex', opencode:'OpenCode', dsh:'DeepSeek (Ollama)'};
+const colors = {claude:'#d08a5a', codex:'#3d7bfa', cursor:'#9ea8f5', ollama:'#f4f4fa', grok:'#8f94a8', antigravity:'#5fc79a', opencode:'#f0c35a', kiro:'#7851db', pi:'#4ec9c2', muse:'#e46fa8', dsh:'#66cacc', hermes:'#e46fa8'};
+const names = {hermes:'Hermes', claude:'Claude', codex:'Codex', opencode:'OpenCode', dsh:'DeepSeek (Ollama)'};
 const sum = nums => nums.reduce((a,b)=>a+b,0);
-function aggregate() {
-  const report = JSON.parse(execSync('tokscale graph --offline --no-spinner', {encoding:'utf8', maxBuffer:256*1024*1024, stdio:['ignore','pipe','inherit']}));
+const PROFILE = 'https://tokscale.ai/u/MysticalX966';
+async function aggregate() {
+  const res = await fetch(PROFILE);
+  if (!res.ok) throw Error('Profile request failed: ' + res.status);
+  const html = (await res.text()).replace(/\\"/g, '"');
   const agents = Object.create(null);
-  for (const day of report.contributions) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day.date)) throw Error('Invalid report date');
-    let total = 0;
-    for (const {client,tokens} of day.clients) {
-      if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(client)) throw Error('Unexpected client identifier');
-      const counts = Object.values(tokens);
-      if (!counts.every(n=>Number.isSafeInteger(n) && n>=0)) throw Error('Invalid token count');
-      const count = sum(counts);
-      total += count;
-      if (!count) continue;
-      agents[client] = (agents[client] || 0) + count;
-    }
-    if (total !== day.totals.tokens) throw Error('Client totals disagree with the daily report');
+  const entry = /\{"client":"([a-z0-9-]{1,40})","modelId":"[^"]*","models":\{(?:[^{}]|\{[^{}]*\})*\},"tokens":\{([^{}]*)\}/g;
+  for (const [, client, raw] of html.matchAll(entry)) {
+    const counts = Object.values(JSON.parse('{' + raw + '}'));
+    if (!counts.every(n => Number.isSafeInteger(n) && n >= 0)) throw Error('Invalid token count');
+    const count = sum(counts);
+    if (count) agents[client] = (agents[client] || 0) + count;
   }
-  if (!Object.keys(agents).length) throw Error('No recorded usage');
-  const now=new Date();
-  const asOf=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
-  return {asOf, total:sum(Object.values(agents)), agents};
+  const total = +(html.match(/"stats":\{"totalTokens":(\d+)/) || [])[1];
+  if (!total || total !== sum(Object.values(agents))) throw Error('Agent totals disagree with the profile total');
+  const updated = [...html.matchAll(/"lastSubmittedAt":"(\d{4}-\d\d-\d\d)/g)].map(m => m[1]).sort().pop();
+  if (!updated) throw Error('No submission date');
+  return {asOf: updated, total, agents};
 }
 
 function chart({asOf, total, agents}, animated) {
@@ -68,7 +64,7 @@ function chart({asOf, total, agents}, animated) {
 }
 
 const cached = process.argv.includes('--render');
-const data = cached ? JSON.parse(read('usage.json')) : aggregate();
+const data = cached ? JSON.parse(read('usage.json')) : await aggregate();
 const animated = chart(data, true);
 const still = chart(data, false);
 if (!cached) writeFileSync(path('usage.json'), JSON.stringify(data,null,2)+'\n');
