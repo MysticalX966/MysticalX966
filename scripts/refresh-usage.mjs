@@ -59,11 +59,11 @@ function chart({asOf, total, agents}, animated) {
     @keyframes grow{from{transform:scaleX(0)}}
   }` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="${height}" viewBox="0 0 960 ${height}" role="img" aria-labelledby="title">
-<title id="title">${compact.format(total)} recorded tokens as of ${asOf}</title>
+<title id="title">My personal usage: ${compact.format(total)} tokens as of ${asOf}</title>
 <style>${font('Syne','syne')}${font('Instrument','instrument-sans')}text{font-family:Instrument,sans-serif}${motion}</style>
 <rect x=".5" y=".5" width="959" height="${height-1}" rx="18" fill="#101019" stroke="#343344"/>
-<text x="920" y="42" text-anchor="end" fill="#9ea8f5" font-size="18">As of ${asOf}</text>
-<text class="headline" x="37" y="91" fill="#d08a5a" style="font-family:Syne;font-size:72px;font-weight:650">${compact.format(total)}<tspan dx="12" style="font:25px Instrument,sans-serif" fill="#f4f4fa">recorded tokens</tspan></text>
+<text x="920" y="42" text-anchor="end" fill="#9ea8f5" font-size="18">My personal usage · as of ${asOf}</text>
+<text class="headline" x="37" y="91" fill="#d08a5a" style="font-family:Syne;font-size:72px;font-weight:650">${compact.format(total)}<tspan dx="12" style="font:25px Instrument,sans-serif" fill="#f4f4fa">tokens, all mine</tspan></text>
 <g class="bar">${bars.join('')}</g><g fill="#f4f4fa">${legend.join('')}</g></svg>`;
 }
 
